@@ -10,6 +10,7 @@ Loja da SK8FAMILY em HTML, CSS e JavaScript puros, sem dependências.
 - `styles.css`: cores e fontes (no topo, em `:root`).
 - `app.js`: as páginas (Início, Coleções, Produtos, Peça, Favoritos, Sacola, Finalizar, Sobre e Contato).
 - `build.mjs`: título, descrição e imagem de prévia (WhatsApp e Google) de cada página.
+- `worker.js`: a parte que roda no servidor (cria o link de pagamento na InfinitePay e confirma se foi pago).
 - `assets/produtos/`: fotos das peças, na proporção 4:5 (ex.: 1080×1350), com os nomes `peca_N_1.jpg`, `peca_N_2.jpg`...
 - `assets/logo.png`: logo do cabeçalho (preto, fundo transparente). `assets/logo-branco.png` é a versão clara.
 
@@ -25,18 +26,30 @@ Em `catalog.js`, preencha:
 3. Peça com mais de uma cor: use `cores: ["Preta", "Amarela"]` no lugar de `cor`; o cliente escolhe a cor antes de comprar.
 4. Carrossel da página inicial: substitua `assets/hero_N.jpg` ou edite `heroSlides` (`img` é a foto e `pos` a parte dela que fica à mostra). Essas fotos aparecem em preto e branco; as das peças aparecem coloridas.
 
-## Pedidos pelo site
-Sacola → `/finalizar` (nome, telefone, endereço com busca de CEP, forma de pagamento) →
-o pedido abre pronto no WhatsApp da loja.
+## Pedidos e pagamento
+Sacola → `/finalizar` (nome, telefone, endereço com busca de CEP) → pagamento → relatório do pedido no WhatsApp da loja.
+
+**Com a InfinitePay ligada** (`INFINITEPAY_HANDLE` preenchido em `catalog.js`):
+1. O cliente toca em "Ir para o pagamento" e paga com Pix ou cartão na página da InfinitePay. O dinheiro cai na conta dona da InfiniteTag.
+2. Ao tocar em "Continuar" depois de pagar, ele volta ao site, que confirma o pagamento com a InfinitePay.
+3. Confirmado, o pedido abre no WhatsApp da loja com "PAGAMENTO CONFIRMADO", forma de pagamento e link do comprovante.
+
+Para ligar: no app da InfinitePay, em Configurações do Checkout, ative "Habilitar checkout integrado"; depois coloque a InfiniteTag (sem o `$`) em `INFINITEPAY_HANDLE`.
+
+O relatório no WhatsApp depende de o cliente voltar ao site e tocar em enviar. Se ele não voltar, a venda aparece do mesmo jeito no app da InfinitePay (Suas vendas → filtro "Checkout integrado"), com o número do pedido, as peças com tamanho e cor, o nome, o telefone e o endereço.
+
+**Sem a InfinitePay** (campo vazio): o site não cobra; o pedido vai pelo WhatsApp e o pagamento é combinado com a loja.
+
+A cobrança é montada no servidor (`worker.js`), que confere cada item com o catálogo; valores vindos do navegador não são usados. Não há ambiente de teste na InfinitePay: para testar, faça uma compra real de valor baixo e estorne pelo app.
 
 ## Ver no próprio computador
 ```bash
 node build.mjs
 ```
 ```bash
-python3 -m http.server 8000 -d dist
+npx wrangler dev
 ```
-Depois abra http://localhost:8000.
+Depois abra o endereço que aparecer (o `wrangler dev` roda as páginas e o servidor de pagamento).
 
 ## Publicar
 O site é publicado pela Cloudflare (projeto Workers `sk8family`, ligado a este repositório):

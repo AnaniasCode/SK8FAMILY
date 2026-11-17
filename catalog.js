@@ -11,6 +11,12 @@ window.SK8 = (function () {
   const INSTAGRAM = "https://www.instagram.com/sk8family.oficial/";
   const SUPPORT_EMAIL = "";  // ex.: "contato@sk8family.com.br"
 
+  // ---------- Pagamento pela InfinitePay ----------
+  // InfiniteTag da conta que recebe os pagamentos, SEM o "$" (ex.: "sk8family").
+  // Antes, no app da InfinitePay: Configurações do Checkout → ligar "Habilitar checkout integrado".
+  // Enquanto estiver vazio, o site não cobra: o pedido só é enviado pelo WhatsApp.
+  const INFINITEPAY_HANDLE = "";
+
   // ---------- Pedidos ----------
   const FRETE = 24.90; // valor fixo por pedido
 
@@ -153,5 +159,5 @@ window.SK8 = (function () {
     return `https://api.whatsapp.com/send${q ? "?" + q : ""}`;
   }
 
-  return { MARCA, WHATSAPP_PEDIDOS, FRETE, CUPONS, OWNERS, INSTAGRAM, SUPPORT_EMAIL, modelos, colecoes, tipos, heroSlides, DROP, DESTAQUES, whatsLink };
+  return { MARCA, INFINITEPAY_HANDLE, WHATSAPP_PEDIDOS, FRETE, CUPONS, OWNERS, INSTAGRAM, SUPPORT_EMAIL, modelos, colecoes, tipos, heroSlides, DROP, DESTAQUES, whatsLink };
 })();

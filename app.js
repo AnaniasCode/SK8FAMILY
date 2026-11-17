@@ -1,5 +1,5 @@
 (function () {
-  const { MARCA, WHATSAPP_PEDIDOS, FRETE, CUPONS, OWNERS, INSTAGRAM, SUPPORT_EMAIL, modelos, colecoes, tipos, heroSlides, DROP, DESTAQUES, whatsLink } = window.SK8;
+  const { MARCA, INFINITEPAY_HANDLE, WHATSAPP_PEDIDOS, FRETE, CUPONS, OWNERS, INSTAGRAM, SUPPORT_EMAIL, modelos, colecoes, tipos, heroSlides, DROP, DESTAQUES, whatsLink } = window.SK8;
   const app = document.getElementById("app");
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -614,6 +614,13 @@
   const maskCep = (v) => { const d = onlyDigits(v).slice(0, 8); return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d; };
   const UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
   const PAGAMENTOS = ["Pix", "Cartão de débito", "Cartão de crédito"];
+  const PAGA_ONLINE = !!INFINITEPAY_HANDLE; // com a InfinitePay configurada, o cliente paga no site
+  const PEDIDO_KEY = "sk8family-pedido";
+  const lerPedido = () => { try { return JSON.parse(localStorage.getItem(PEDIDO_KEY) || "null"); } catch { return null; } };
+  const gravarPedido = (p) => { try { localStorage.setItem(PEDIDO_KEY, JSON.stringify(p)); } catch {} };
+  const METODOS = { pix: "Pix", credit_card: "Cartão de crédito", debit_card: "Cartão de débito" };
+  // Texto do pedido para o WhatsApp. "pg" descreve o pagamento (ou a falta dele).
+  const textoPedido = (p, pg) => [...p.linhas.slice(0, p.corte), ...pg, ...p.linhas.slice(p.corte)].join("\n");
 
   function Finalizar() {
     const r = resumo();
@@ -632,7 +639,7 @@
         <p class="field-err" id="e-${id}"></p>
       </div>`;
     app.innerHTML = `<div class="container page">
-      ${pageTitle("Finalizar pedido", "Entrega e pagamento", "Preencha seus dados. No final, o pedido abre pronto no WhatsApp da loja — é só enviar.")}
+      ${pageTitle("Finalizar pedido", "Entrega e pagamento", PAGA_ONLINE ? "Preencha seus dados. Em seguida você paga com Pix ou cartão na página segura da InfinitePay." : "Preencha seus dados. No final, o pedido abre pronto no WhatsApp da loja — é só enviar.")}
       <div class="checkout">
         <form id="checkout" class="checkout-form" novalidate>
           <fieldset>
@@ -661,7 +668,10 @@
               </div>
             </div>
           </fieldset>
-          <fieldset>
+          ${PAGA_ONLINE ? `<fieldset>
+            <legend class="eyebrow">Pagamento</legend>
+            <p class="pay-info">Pix ou cartão de crédito em até 12x, na página segura da InfinitePay. Depois do pagamento você volta para cá e envia o pedido para a loja pelo WhatsApp.</p>
+          </fieldset>` : `          <fieldset>
             <legend class="eyebrow">Forma de pagamento</legend>
             <div class="pay">
               ${PAGAMENTOS.map((pg) => `<label class="pay-opt"><input type="radio" name="pagamento" value="${pg}" ${salvo.pagamento === pg ? "checked" : ""} required><span>${pg}</span></label>`).join("")}
@@ -669,9 +679,14 @@
             <p class="field-err" id="e-pagamento"></p>
             <p class="hint">O pagamento é combinado com a loja pelo WhatsApp depois do envio do pedido.</p>
           </fieldset>
+`}
           <label class="optin"><input type="checkbox" name="novidades" ${salvo.novidades ? "checked" : ""}> <span>Quero receber cupons e novidades da SK8FAMILY pelo WhatsApp.</span></label>
           <p class="hint">Seus dados são usados só para entregar o pedido e, se você autorizar acima, para enviar cupons e novidades.</p>
-          <button type="submit" class="btn-primary block" id="finish">Finalizar pedido pelo WhatsApp</button>
+          <div class="pay-falha" id="pay-falha" hidden role="alert">
+            <p>Não deu para abrir o pagamento agora. Tente de novo ou envie o pedido pelo WhatsApp e combine o pagamento com a loja.</p>
+            <button type="button" class="btn-outline" id="pay-falha-wa">Enviar pelo WhatsApp</button>
+          </div>
+          <button type="submit" class="btn-primary block" id="finish">${PAGA_ONLINE ? "Ir para o pagamento" : "Finalizar pedido pelo WhatsApp"}</button>
         </form>
         <aside class="checkout-summary">
           <p class="eyebrow">Resumo</p>
@@ -728,7 +743,7 @@
       if (onlyDigits(data.cep).length !== 8) erros.cep = "Digite um CEP válido.";
       for (const k of ["rua", "numero", "bairro", "cidade"]) if (!(data[k] || "").trim()) erros[k] = "Campo obrigatório.";
       if (!data.uf) erros.uf = "Escolha o estado.";
-      if (!data.pagamento) erros.pagamento = "Escolha a forma de pagamento.";
+      if (!PAGA_ONLINE && !data.pagamento) erros.pagamento = "Escolha a forma de pagamento.";
       f.querySelectorAll(".field-err").forEach((el) => (el.textContent = ""));
       f.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
       const keys = Object.keys(erros);
@@ -738,46 +753,119 @@
         return;
       }
       try { localStorage.setItem(CLIENTE_KEY, JSON.stringify({ ...data })); } catch {}
-      const btn = document.getElementById("finish"); btn.disabled = true; btn.textContent = "Enviando…";
+      const btn = document.getElementById("finish"); btn.disabled = true; btn.textContent = PAGA_ONLINE ? "Abrindo o pagamento…" : "Enviando…";
       const r2 = resumo();
       const d = new Date();
       const id = `SK${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
       const endereco = `${data.rua.trim()}, ${data.numero.trim()}${data.complemento.trim() ? " — " + data.complemento.trim() : ""}\n${data.bairro.trim()} — ${data.cidade.trim()}/${data.uf}\nCEP ${maskCep(data.cep)}`;
       const itens = r2.linhas.map((l) => `• ${l.qty}x ${l.m.name} (${l.code}) — Tam. ${l.size} — ${brl(l.m.precoNum * l.qty)}`).join("\n");
-      const msg = [
+      const cabeca = [
         `*NOVO PEDIDO — ${MARCA}*`, `Pedido: ${id}`, ``,
         `*Peças*`, itens, ``,
         `Subtotal: ${brl(r2.subtotal)}`,
         r2.cupom ? `Cupom: ${r2.cupom.codigo.toUpperCase()} (${r2.cupom.tipo === "frete" ? "frete grátis" : "− " + brl(r2.desconto)})` : null,
         `Frete: ${r2.frete ? brl(r2.frete) : "Grátis"}`,
         `*Total: ${brl(r2.total)}*`,
-        `Pagamento: ${data.pagamento}`, ``,
-        `*Cliente*`, `Nome: ${data.nome.trim()}`, `Telefone: ${maskPhone(data.telefone)}`,
+      ].filter((x) => x !== null);
+      const pe = [
+        ``, `*Cliente*`, `Nome: ${data.nome.trim()}`, `Telefone: ${maskPhone(data.telefone)}`,
         `Quer receber cupons e novidades: ${data.novidades ? "Sim" : "Não"}`, ``,
         `*Endereço de entrega*`, endereco,
-      ].filter((x) => x !== null).join("\n");
-      const pedido = { id, msg, total: brl(r2.total), wa: whatsLink(WHATSAPP_PEDIDOS, msg) };
-      try { sessionStorage.setItem("sk8family-ultimo-pedido", JSON.stringify(pedido)); } catch {}
-      bag = []; saveBag(); setCupomCode("");
-      history.pushState(null, "", "/pedido-enviado");
-      router();
-      window.location.href = pedido.wa;
+      ];
+      // O pedido fica guardado no aparelho: as linhas do texto e onde entra a parte do pagamento.
+      const pedido = { id, total: brl(r2.total), linhas: [...cabeca, ...pe], corte: cabeca.length, online: PAGA_ONLINE, forma: data.pagamento || "", link: "", pago: null };
+
+      const enviarSemPagar = () => {
+        pedido.online = false;
+        if (!pedido.forma) pedido.forma = "a combinar com a loja";
+        gravarPedido(pedido);
+        bag = []; saveBag(); setCupomCode("");
+        history.pushState(null, "", "/pedido-enviado");
+        router();
+        window.location.href = whatsLink(WHATSAPP_PEDIDOS, textoPedido(pedido, [`Pagamento: ${pedido.forma}`]));
+      };
+      if (!PAGA_ONLINE) return enviarSemPagar();
+
+      // Pagamento online: o servidor confere a sacola com o catálogo e cria o link na InfinitePay.
+      const falha = document.getElementById("pay-falha");
+      falha.hidden = true;
+      try {
+        const res = await fetch("/api/checkout", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id, cupom: r2.cupom ? r2.cupom.codigo : "",
+            itens: r2.linhas.map((l) => ({ code: l.code, size: l.size, qty: l.qty })),
+            cliente: { nome: data.nome.trim(), telefone: data.telefone },
+            endereco: { cep: data.cep, rua: data.rua, numero: data.numero, complemento: data.complemento, bairro: data.bairro, cidade: data.cidade, uf: data.uf },
+          }),
+        });
+        const j = await res.json();
+        if (!res.ok || !j.ok || !j.link) throw new Error(j.erro || "falha");
+        pedido.link = j.link;
+        gravarPedido(pedido);
+        bag = []; saveBag(); setCupomCode("");
+        window.location.href = j.link;
+      } catch (err) {
+        btn.disabled = false; btn.textContent = "Tentar o pagamento de novo";
+        falha.hidden = false;
+        document.getElementById("pay-falha-wa").onclick = enviarSemPagar;
+      }
     });
   }
 
-  function PedidoEnviado() {
-    let p = null;
-    try { p = JSON.parse(sessionStorage.getItem("sk8family-ultimo-pedido") || "null"); } catch {}
-    if (!p) { app.innerHTML = `<div class="container page" style="max-width:48rem">${pageTitle("Pedido", "Nenhum pedido recente")}<div class="empty"><a href="/produtos" class="btn-outline">Ver as peças</a></div></div>`; return; }
-    app.innerHTML = `<div class="container page" style="max-width:48rem">
-      ${pageTitle("Pedido " + esc(p.id), "Quase lá!", "Seu pedido abriu no WhatsApp da SK8FAMILY. Toque em enviar por lá para confirmar — a loja responde com o pagamento e o prazo de entrega.")}
-      <div class="done">
-        <a href="${p.wa}" class="btn-primary block" target="_blank" rel="noopener">Abrir o WhatsApp de novo</a>
-        <p class="hint">Se o WhatsApp não abriu, toque no botão acima. Total do pedido: <strong>${esc(p.total)}</strong>.</p>
-        <pre class="pedido-txt">${esc(p.msg).replace(/\*/g, "")}</pre>
-        <a href="/produtos" class="small-btn">Continuar comprando</a>
-      </div>
-    </div>`;
+  async function PedidoEnviado(query) {
+    const p = lerPedido();
+    const vazio = () => { app.innerHTML = `<div class="container page" style="max-width:48rem">${pageTitle("Pedido", "Nenhum pedido recente")}<div class="empty"><a href="/produtos" class="btn-outline">Ver as peças</a></div></div>`; };
+    if (!p) return vazio();
+    const tela = (titulo, texto, corpo) => { app.innerHTML = `<div class="container page" style="max-width:48rem">${pageTitle("Pedido " + esc(p.id), titulo, texto)}<div class="done">${corpo}</div></div>`; };
+    const resumoTxt = (pg) => `<pre class="pedido-txt">${esc(textoPedido(p, pg)).replace(/\*/g, "")}</pre>`;
+    const voltar = `<a href="/produtos" class="small-btn">Continuar comprando</a>`;
+
+    // Pedido sem pagamento no site: só o envio pelo WhatsApp.
+    if (!p.online) {
+      const pg = [`Pagamento: ${p.forma}`];
+      return tela("Quase lá!", "Seu pedido abriu no WhatsApp da SK8FAMILY. Toque em enviar por lá para confirmar — a loja responde com o pagamento e o prazo de entrega.",
+        `<a href="${whatsLink(WHATSAPP_PEDIDOS, textoPedido(p, pg))}" class="btn-primary block" target="_blank" rel="noopener">Abrir o WhatsApp de novo</a>
+         <p class="hint">Se o WhatsApp não abriu, toque no botão acima. Total do pedido: <strong>${esc(p.total)}</strong>.</p>${resumoTxt(pg)}${voltar}`);
+    }
+
+    // Volta da InfinitePay: confirma o pagamento com o servidor antes de dizer que está pago.
+    const volta = { order_nsu: query.get("order_nsu") || "", transaction_nsu: query.get("transaction_nsu") || "", slug: query.get("slug") || "", receipt_url: query.get("receipt_url") || "" };
+    if (!p.pago && volta.transaction_nsu && volta.slug && volta.order_nsu === p.id) {
+      tela("Conferindo o pagamento…", "Só um instante.", "");
+      try {
+        const res = await fetch("/api/pagamento", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(volta) });
+        const j = await res.json();
+        if (j.ok && j.pago) {
+          p.pago = { metodo: METODOS[j.metodo] || j.metodo || "", parcelas: j.parcelas || 1, valorPago: j.valorPago, recibo: /^https:\/\//.test(volta.receipt_url) ? volta.receipt_url : "", transacao: volta.transaction_nsu };
+          gravarPedido(p);
+        }
+      } catch {}
+      if (currentPath !== "/pedido-enviado") return; // o cliente saiu da página enquanto conferia
+    }
+
+    if (p.pago) {
+      const pg = [
+        `*PAGAMENTO CONFIRMADO* ✅`,
+        `Forma: ${p.pago.metodo}${p.pago.parcelas > 1 ? ` em ${p.pago.parcelas}x` : ""}${p.pago.valorPago ? ` · Pago: ${brl(p.pago.valorPago / 100)}` : ""}`,
+        p.pago.recibo ? `Comprovante: ${p.pago.recibo}` : null,
+        `Transação: ${p.pago.transacao}`,
+      ].filter(Boolean);
+      const wa = whatsLink(WHATSAPP_PEDIDOS, textoPedido(p, pg));
+      tela("Pagamento confirmado!", "Falta só um toque: envie o pedido para a loja pelo WhatsApp para a gente separar e despachar.",
+        `<a href="${wa}" class="btn-primary block" target="_blank" rel="noopener">Enviar o pedido pelo WhatsApp</a>
+         <p class="hint">Total do pedido: <strong>${esc(p.total)}</strong>.${p.pago.recibo ? ` <a href="${esc(p.pago.recibo)}" target="_blank" rel="noopener" class="small-btn">Ver comprovante</a>` : ""}</p>${resumoTxt(pg)}${voltar}`);
+      if (!p.waAberto) { p.waAberto = true; gravarPedido(p); window.location.href = wa; }
+      return;
+    }
+
+    // Ainda sem confirmação: o cliente pode pagar de novo pelo mesmo link ou falar com a loja.
+    const pg = [`Pagamento: AINDA NÃO CONFIRMADO (InfinitePay)`];
+    tela("Pagamento não confirmado", "Ainda não recebemos a confirmação do pagamento deste pedido. Se você já pagou, aguarde um instante e toque em conferir de novo.",
+      `${p.link ? `<a href="${esc(p.link)}" class="btn-primary block">Ir para o pagamento</a>` : ""}
+       <button class="btn-outline block" id="conferir">Conferir de novo</button>
+       <p class="hint">Precisa de ajuda? <a href="${whatsLink(WHATSAPP_PEDIDOS, textoPedido(p, pg))}" target="_blank" rel="noopener" class="small-btn">Falar com a loja pelo WhatsApp</a></p>${resumoTxt(pg)}${voltar}`);
+    document.getElementById("conferir").addEventListener("click", () => PedidoEnviado(query));
   }
 
   function Sobre() {
@@ -862,7 +950,7 @@
     else if (path === "/sacola") Sacola();
     else if (path === "/favoritos") Favoritos();
     else if (path === "/finalizar") Finalizar();
-    else if (path === "/pedido-enviado") PedidoEnviado();
+    else if (path === "/pedido-enviado") PedidoEnviado(query);
     else if (path === "/sobre") Sobre();
     else if (path === "/contato") Contato();
     else NotFound();

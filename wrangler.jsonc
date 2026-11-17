@@ -1,13 +1,16 @@
-// Configuração da publicação na Cloudflare (Workers com arquivos estáticos).
-// A Cloudflare roda o build e publica a pasta dist/.
+// Configuração da publicação na Cloudflare.
+// A Cloudflare roda o build, publica a pasta dist/ e o worker.js (pagamento pela InfinitePay).
 // SITE_URL é o endereço público do site (usado na prévia de links); troque aqui se o endereço mudar.
 {
   "name": "sk8family",
   "compatibility_date": "2026-01-01",
+  "main": "worker.js",
   "workers_dev": true,
   "build": { "command": "SITE_URL=https://sk8family.nacional-oficial.workers.dev node build.mjs" },
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
   }
