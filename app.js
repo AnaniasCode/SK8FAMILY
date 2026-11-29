@@ -96,6 +96,71 @@
 
   // Como a peça fica gravada na sacola: "M" ou, quando tem cor, "M · Amarela"
   const variante = (size, cor) => (cor ? `${size} · ${cor}` : size);
+  const partes = (v) => { const [tam, cor] = String(v).split(" · "); return { tam, cor: cor || null }; };
+
+  /* ---------- Estoque (planilha do Google, lida pelo servidor em /api/estoque) ---------- */
+  // estoque[CÓDIGO][COR][TAMANHO] = quantidade; null quando a planilha não controla aquele tamanho.
+  // estoque = null enquanto não carregou ou com o estoque desligado: aí tudo fica à venda.
+  let estoque = null;
+  const EST_CACHE = "sk8family-estoque";
+  try { const c = JSON.parse(localStorage.getItem(EST_CACHE) || "null"); if (c && Date.now() - c.t < 6 * 3600e3) estoque = c.estoque; } catch {}
+  const nE = (v) => String(v == null ? "" : v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  const disponivel = (m, cor, size) => {
+    const v = estoque && ((estoque[nE(m.code)] || {})[nE(m.cores ? cor : m.cor)] || {})[nE(size)];
+    return typeof v === "number" ? Math.max(0, v) : Infinity;
+  };
+  const naSacola = (m, cor, size) => bag.reduce((a, i) => a + (i.code === m.code && i.size === variante(size, m.cores ? cor : null) ? i.qty : 0), 0);
+  const temTam = (m, cor, size) => (m.cores && !cor ? m.cores.some((c) => disponivel(m, c, size) > 0) : disponivel(m, cor, size) > 0);
+  const temCor = (m, cor) => m.tamanhos.some((t) => disponivel(m, cor, t) > 0);
+  const esgotado = (m) => (m.cores || [null]).every((c) => !temCor(m, c));
+  // Pode pôr mais uma na sacola? Devolve o aviso quando não pode.
+  const avisoLimite = (m, cor, size) => {
+    const d = disponivel(m, cor, size);
+    if (d - naSacola(m, cor, size) > 0) return "";
+    const nome = `${m.name}${cor ? " " + cor : ""} ${size}`;
+    return d <= 0 ? `${nome} esgotou` : `Só ${d === 1 ? "temos 1 peça" : `temos ${d} peças`} de ${nome}, e já estão na sua sacola`;
+  };
+  // A sacola tem mais do que o estoque? Lista as linhas que passaram.
+  const passouEstoque = () => bag.filter((i) => { const m = modelos.find((x) => x.code === i.code); if (!m) return false; const { tam, cor } = partes(i.size); return i.qty > disponivel(m, cor, tam); });
+
+  let atualizaPagina = null; // a página da peça registra aqui como se atualizar quando o estoque muda
+  function aplicarEstoque() {
+    document.querySelectorAll(".card").forEach((c) => {
+      const m = modelos.find((x) => x.code === c.dataset.code);
+      if (!m) return;
+      c.classList.toggle("esgotado", esgotado(m));
+      if (c.dataset.cor && !temCor(m, c.dataset.cor)) delete c.dataset.cor;
+      c.querySelectorAll(".card-cor").forEach((b) => { b.hidden = !temCor(m, b.dataset.cor); if (b.hidden) { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); } });
+      let vis = 0;
+      c.querySelectorAll(".card-size").forEach((b) => {
+        b.hidden = !temTam(m, c.dataset.cor, b.dataset.size);
+        if (b.hidden && c.dataset.size === b.dataset.size) { delete c.dataset.size; b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); }
+        if (!b.hidden) vis++;
+      });
+      const grade = c.querySelector(".card-sizes:not(.card-cores)");
+      if (grade) grade.style.setProperty("--n", Math.min(vis > 4 ? 3 : vis, 4) || 1);
+      const cores = c.querySelector(".card-cores");
+      if (cores) cores.style.setProperty("--n", cores.querySelectorAll(".card-cor:not([hidden])").length || 1);
+    });
+    if (atualizaPagina) atualizaPagina();
+  }
+  async function carregarEstoque() {
+    try {
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 10000);
+      const r = await fetch("/api/estoque", { cache: "no-store", signal: ctrl.signal });
+      clearTimeout(t);
+      const j = await r.json();
+      if (j && j.ok && j.estoque) {
+        estoque = j.estoque;
+        try { localStorage.setItem(EST_CACHE, JSON.stringify({ t: Date.now(), estoque })); } catch {}
+      } else if (j && j.erro === "Estoque desligado.") {
+        estoque = null;
+        try { localStorage.removeItem(EST_CACHE); } catch {}
+      } else return;
+      aplicarEstoque();
+      if (currentPath === "/sacola") Sacola();
+    } catch {}
+  }
 
   /* ---------- Componentes ---------- */
   const card = (m) => {
@@ -107,6 +172,7 @@
         <a href="/produtos/${m.slug}" class="card-track" tabindex="-1" aria-hidden="true" draggable="false">
           ${slides.map(([src, label]) => IMG(src, `${m.name} — ${label}`, "", 'loading="lazy" draggable="false"')).join("")}
         </a>
+        <span class="card-esgotado">Esgotado</span>
         <span class="card-tag">Nº ${String(m.n).padStart(2, "0")}${m.selo ? " · " + esc(m.selo) : ""}</span>
         <button class="card-fav ${fav ? "on" : ""}" aria-pressed="${fav}" aria-label="Favoritar ${esc(m.name)}">${icon("heart")}</button>
         <button class="card-arrow prev" aria-label="Foto anterior">${icon("left")}</button>
@@ -117,7 +183,7 @@
           ${m.cores ? `<p class="card-panel-title">Escolha a cor</p>
           <div class="card-sizes card-cores" style="--n:${m.cores.length}">${m.cores.map((c) => `<button class="card-cor" data-cor="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join("")}</div>` : ""}
           <p class="card-panel-title">Escolha o tamanho</p>
-          <div class="card-sizes" style="--n:${m.tamanhos.length}">${m.tamanhos.map((t) => `<button class="card-size" data-size="${t}" aria-pressed="false">${t}</button>`).join("")}</div>
+          <div class="card-sizes" style="--n:${m.tamanhos.length > 4 ? 3 : m.tamanhos.length}">${m.tamanhos.map((t) => `<button class="card-size" data-size="${t}" aria-pressed="false">${t}</button>`).join("")}</div>
           <button class="card-add">Adicionar à sacola</button>
         </div>
       </div>
@@ -221,7 +287,7 @@
       const on = toggleFav(m.code);
       document.querySelectorAll(`.card[data-code="${m.code}"] .card-fav`).forEach((b) => { b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
       toast(on ? `${m.name} foi para os favoritos` : `${m.name} saiu dos favoritos`, on ? { label: "Ver favoritos", href: "/favoritos" } : null);
-      if (!on && currentPath === "/favoritos") Favoritos();
+      if (!on && currentPath === "/favoritos") { Favoritos(); aplicarEstoque(); }
     } else if (btn.classList.contains("card-arrow")) {
       goSlide(c, curSlide(c.querySelector(".card-track")) + (btn.classList.contains("next") ? 1 : -1));
     } else if (btn.classList.contains("card-quick")) {
@@ -234,10 +300,13 @@
     } else if (btn.classList.contains("card-cor")) {
       c.querySelectorAll(".card-cor").forEach((b) => { const on = b === btn; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
       c.dataset.cor = btn.dataset.cor;
+      aplicarEstoque();
       armTimer(c);
     } else if (btn.classList.contains("card-add")) {
       if (m.cores && !c.dataset.cor) { toast("Escolha uma cor primeiro"); return; }
       if (!c.dataset.size) { toast("Escolha um tamanho primeiro"); return; }
+      const limite = avisoLimite(m, c.dataset.cor || null, c.dataset.size);
+      if (limite) { toast(limite); return; }
       const size = variante(c.dataset.size, c.dataset.cor);
       addBag(m.code, size);
       toast(`${m.name} · ${size} foi para a sacola`, { label: "Ver sacola", href: "/sacola" });
@@ -417,11 +486,12 @@
           <p class="p-tag">${esc(m.tagline)}</p>
           <p class="p-price">${m.preco}</p>
           <p class="p-desc">${esc(m.descricao)}</p>
-          ${m.cores ? `<div class="mt-8">
+          ${m.cores ? `<div class="mt-8" id="cor-bloco">
             <p class="eyebrow mb-3">Cor <span id="cor-label" style="color:var(--foreground)"></span></p>
             <div class="sizes">${m.cores.map((c) => `<button class="size cor" data-cor="${esc(c)}">${esc(c)}</button>`).join("")}</div>
           </div>` : ""}
-          <div class="mt-8">
+          <p class="esgotado-msg" id="esgotado-msg" hidden>Esgotado. Fique de olho no nosso Instagram para a próxima leva.</p>
+          <div class="mt-8" id="tam-bloco">
             <p class="eyebrow mb-3">Tamanho <span id="size-label" style="color:var(--foreground)"></span></p>
             <div class="sizes">${m.tamanhos.map((t) => `<button class="size tam" data-size="${t}">${t}</button>`).join("")}</div>
           </div>
@@ -444,11 +514,26 @@
       document.getElementById("wa-grid").innerHTML = OWNERS.filter((o) => o.phone).map((o) => `<a href="${whatsLink(o.phone, msg)}" target="_blank" rel="noopener">WhatsApp ${o.name}</a>`).join("");
     };
     renderWa();
+    // Mostra só as cores e tamanhos com estoque (a cor escolhida decide os tamanhos).
+    const atualizar = () => {
+      const fim = esgotado(m);
+      app.querySelectorAll(".size.cor").forEach((b) => { b.hidden = !temCor(m, b.dataset.cor); });
+      if (cor && !temCor(m, cor)) { cor = null; app.querySelectorAll(".size.cor").forEach((x) => x.classList.remove("on")); document.getElementById("cor-label").textContent = ""; }
+      app.querySelectorAll(".size.tam").forEach((b) => { b.hidden = !temTam(m, cor, b.dataset.size); });
+      if (size && !temTam(m, cor, size)) { size = null; app.querySelectorAll(".size.tam").forEach((x) => x.classList.remove("on")); document.getElementById("size-label").textContent = ""; }
+      document.getElementById("esgotado-msg").hidden = !fim;
+      document.getElementById("tam-bloco").hidden = fim;
+      const cb = document.getElementById("cor-bloco"); if (cb) cb.hidden = fim;
+      const add = document.getElementById("add-bag");
+      add.disabled = fim; add.textContent = fim ? "Esgotado" : "Adicionar à sacola";
+      renderWa();
+    };
+    atualizaPagina = atualizar;
     app.querySelectorAll(".size.cor").forEach((b) => b.addEventListener("click", () => {
       cor = b.dataset.cor;
       app.querySelectorAll(".size.cor").forEach((x) => x.classList.toggle("on", x === b));
       document.getElementById("cor-label").textContent = `· ${cor}`;
-      renderWa();
+      atualizar();
     }));
     app.querySelectorAll(".size.tam").forEach((b) => b.addEventListener("click", () => {
       size = b.dataset.size;
@@ -459,6 +544,8 @@
     document.getElementById("add-bag").addEventListener("click", () => {
       if (m.cores && !cor) return toast("Escolha uma cor primeiro");
       if (!size) return toast("Escolha um tamanho primeiro");
+      const limite = avisoLimite(m, cor, size);
+      if (limite) return toast(limite);
       const v = variante(size, cor);
       addBag(m.code, v);
       toast(`${m.name} · ${v} foi para a sacola`, { label: "Ver sacola", href: "/sacola" });
@@ -470,7 +557,8 @@
       document.querySelectorAll(`.card[data-code="${m.code}"] .card-fav`).forEach((b) => { b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
       toast(on ? `${m.name} foi para os favoritos` : `${m.name} saiu dos favoritos`, on ? { label: "Ver favoritos", href: "/favoritos" } : null);
     });
-    if (m.tamanhos.length === 1) app.querySelector(".size.tam").click();
+    atualizar();
+    if (m.tamanhos.length === 1 && !esgotado(m)) app.querySelector(".size.tam").click();
     app.querySelectorAll(".gallery button").forEach((b) => b.addEventListener("click", () => openLightbox(b.dataset.src, `${m.name} — ${b.dataset.label}`)));
   }
 
@@ -540,6 +628,8 @@
     if (!r.linhas.length) {
       body = `<div class="empty"><p>Sua sacola está vazia.</p><a href="/produtos" class="btn-outline">Ver as peças</a></div>`;
     } else {
+      const acima = passouEstoque();
+      const disp = (l) => { const { tam, cor } = partes(l.size); return disponivel(l.m, cor, tam); };
       body = `<ul class="bag-list">${r.linhas.map((l) => `
           <li>
             ${IMG(l.m.img, l.m.name)}
@@ -549,8 +639,9 @@
               <div class="qty" aria-label="Quantidade">
                 <button data-qty="-1" data-k="${l.code}|${l.size}" aria-label="Diminuir">−</button>
                 <span>${l.qty}</span>
-                <button data-qty="1" data-k="${l.code}|${l.size}" aria-label="Aumentar">+</button>
+                <button data-qty="1" data-k="${l.code}|${l.size}" aria-label="Aumentar" ${l.qty >= disp(l) ? "disabled" : ""}>+</button>
               </div>
+              ${l.qty > disp(l) ? `<p class="stock-warn">${disp(l) <= 0 ? "Esgotou. Remova da sacola para continuar." : `Só temos ${disp(l)} ${disp(l) === 1 ? "peça" : "peças"} nesse tamanho. Ajuste a quantidade.`}</p>` : ""}
             </div>
             <div class="bag-right">
               <p class="line-total">${brl(l.m.precoNum * l.qty)}</p>
@@ -567,7 +658,7 @@
           </form>
           <div class="bag-summary">
             ${resumoHTML(r)}
-            <a href="/finalizar" class="btn-primary block">Continuar para entrega</a>
+            ${acima.length ? `<p class="stock-warn">Algumas peças passaram do estoque. Ajuste a sacola para continuar.</p><button class="btn-primary block" disabled>Continuar para entrega</button>` : `<a href="/finalizar" class="btn-primary block">Continuar para entrega</a>`}
             <button class="small-btn" id="clear-bag">Esvaziar sacola</button>
           </div>
         </div>`;
@@ -579,6 +670,7 @@
       const [c, sz] = b.dataset.k.split("|");
       const it = bag.find((i) => i.code === c && i.size === sz);
       if (!it) return;
+      if (Number(b.dataset.qty) > 0) { const m = modelos.find((x) => x.code === c); const { tam, cor } = partes(sz); const limite = m && avisoLimite(m, cor, tam); if (limite) return toast(limite); }
       it.qty += Number(b.dataset.qty);
       if (it.qty < 1) bag = bag.filter((i) => i !== it);
       saveBag(); Sacola();
@@ -627,6 +719,11 @@
     if (!r.linhas.length) {
       app.innerHTML = `<div class="container page" style="max-width:56rem">${pageTitle("Finalizar pedido", "Sua sacola está vazia")}
         <div class="empty"><p>Escolha suas peças antes de finalizar.</p><a href="/produtos" class="btn-outline">Ver as peças</a></div></div>`;
+      return;
+    }
+    if (passouEstoque().length) {
+      app.innerHTML = `<div class="container page" style="max-width:56rem">${pageTitle("Finalizar pedido", "Ajuste sua sacola")}
+        <div class="empty"><p>Algumas peças acabaram ou passaram do estoque.</p><a href="/sacola" class="btn-outline">Ver a sacola</a></div></div>`;
       return;
     }
     let salvo = {};
@@ -800,6 +897,13 @@
           }),
         });
         const j = await res.json();
+        if (res.status === 409 && j.faltando) {
+          // Acabou alguma peça enquanto o cliente comprava: atualiza o estoque e manda ajustar a sacola.
+          if (j.estoque) { estoque = j.estoque; try { localStorage.setItem(EST_CACHE, JSON.stringify({ t: Date.now(), estoque })); } catch {} }
+          toast("Algumas peças acabaram enquanto você comprava. Ajuste a sacola.");
+          history.pushState(null, "", "/sacola"); router();
+          return;
+        }
         if (!res.ok || !j.ok || !j.link) throw new Error(j.erro || "falha");
         pedido.link = j.link;
         gravarPedido(pedido);
@@ -943,6 +1047,7 @@
       a.classList.toggle("active", to === "/" ? path === "/" : path.startsWith(to));
     });
     const prod = path.match(/^\/produtos\/([^/]+)$/);
+    atualizaPagina = null;
     if (path === "/") Home();
     else if (path === "/colecoes") Colecoes();
     else if (path === "/produtos") Produtos(query);
@@ -954,6 +1059,8 @@
     else if (path === "/sobre") Sobre();
     else if (path === "/contato") Contato();
     else NotFound();
+    aplicarEstoque();
+    if (path === "/sacola" || path === "/finalizar") carregarEstoque();
     window.scrollTo(0, 0);
     updateHeader();
   }
@@ -968,4 +1075,5 @@
     router();
   });
   router();
+  carregarEstoque();
 })();

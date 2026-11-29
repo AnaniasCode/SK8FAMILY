@@ -16,15 +16,16 @@ const OG = "/assets/og.jpg";
 
 const ctx = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, "catalog.js"), "utf8"), ctx);
-const { modelos, colecoes, INFINITEPAY_HANDLE, FRETE, CUPONS } = ctx.window.SK8;
+const { modelos, colecoes, INFINITEPAY_HANDLE, ESTOQUE_URL, FRETE, CUPONS } = ctx.window.SK8;
 
 // Dados que o servidor (worker.js) usa para conferir o pedido e cobrar o valor certo.
 fs.mkdirSync(path.join(ROOT, "servidor"), { recursive: true });
 fs.writeFileSync(path.join(ROOT, "servidor", "catalogo.json"), JSON.stringify({
   handle: String(INFINITEPAY_HANDLE || "").trim().replace(/^\$/, ""),
+  estoque_url: String(ESTOQUE_URL || "").trim(),
   frete: FRETE,
   cupons: CUPONS,
-  pecas: Object.fromEntries(modelos.map((m) => [m.code, { nome: m.name, preco: m.precoNum, tamanhos: m.tamanhos, cores: m.cores }])),
+  pecas: Object.fromEntries(modelos.map((m) => [m.code, { nome: m.name, preco: m.precoNum, tamanhos: m.tamanhos, cores: m.cores, cor: m.cor }])),
 }, null, 1));
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");

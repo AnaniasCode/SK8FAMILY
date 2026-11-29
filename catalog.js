@@ -17,6 +17,11 @@ window.SK8 = (function () {
   // Enquanto estiver vazio, o site não cobra: o pedido só é enviado pelo WhatsApp.
   const INFINITEPAY_HANDLE = "";
 
+  // ---------- Estoque (planilha do Google) ----------
+  // URL do App da Web do script da planilha (termina em /exec). Instalação em ferramentas/ESTOQUE-COMO-INSTALAR.md.
+  // Vazio = estoque desligado: tudo aparece à venda, sem limite.
+  const ESTOQUE_URL = "";
+
   // ---------- Pedidos ----------
   const FRETE = 24.90; // valor fixo por pedido
 
@@ -34,14 +39,14 @@ window.SK8 = (function () {
 
   // ---------- Tipos de peça: preço e tamanhos ----------
   // O preço vale para todas as peças do tipo. Para mudar, edite só aqui.
-  const P_AO_GG = ["P", "M", "G", "GG"];
+  const TAMANHOS = ["P", "M", "G", "GG", "EG", "EXG"];
   const TIPOS = {
-    camiseta: { nome: "Camiseta", plural: "Camisetas", preco: 100, tamanhos: P_AO_GG },
-    polo: { nome: "Polo", plural: "Polos", preco: 130, tamanhos: P_AO_GG },
-    moletom: { nome: "Moletom", plural: "Moletons", preco: 280, tamanhos: P_AO_GG },
-    "calca-tactel": { nome: "Calça tactel", plural: "Calças tactel", preco: 160, tamanhos: P_AO_GG },
-    "calca-jeans": { nome: "Calça jeans balão", plural: "Calças jeans", preco: 180, tamanhos: ["38", "40", "42", "44", "46"] },
-    bermuda: { nome: "Bermuda", plural: "Bermudas", preco: 120, tamanhos: P_AO_GG },
+    camiseta: { nome: "Camiseta", plural: "Camisetas", preco: 100, tamanhos: TAMANHOS },
+    polo: { nome: "Polo", plural: "Polos", preco: 130, tamanhos: TAMANHOS },
+    moletom: { nome: "Moletom", plural: "Moletons", preco: 280, tamanhos: TAMANHOS },
+    "calca-tactel": { nome: "Calça tactel", plural: "Calças tactel", preco: 160, tamanhos: TAMANHOS },
+    "calca-jeans": { nome: "Calça jeans balão", plural: "Calças jeans", preco: 180, tamanhos: TAMANHOS },
+    bermuda: { nome: "Bermuda", plural: "Bermudas", preco: 120, tamanhos: TAMANHOS },
     bone: { nome: "Boné", plural: "Bonés", preco: 150, tamanhos: ["Único"] },
   };
 
@@ -159,5 +164,5 @@ window.SK8 = (function () {
     return `https://api.whatsapp.com/send${q ? "?" + q : ""}`;
   }
 
-  return { MARCA, INFINITEPAY_HANDLE, WHATSAPP_PEDIDOS, FRETE, CUPONS, OWNERS, INSTAGRAM, SUPPORT_EMAIL, modelos, colecoes, tipos, heroSlides, DROP, DESTAQUES, whatsLink };
+  return { MARCA, INFINITEPAY_HANDLE, ESTOQUE_URL, WHATSAPP_PEDIDOS, FRETE, CUPONS, OWNERS, INSTAGRAM, SUPPORT_EMAIL, modelos, colecoes, tipos, heroSlides, DROP, DESTAQUES, whatsLink };
 })();

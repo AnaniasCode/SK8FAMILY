@@ -26,6 +26,14 @@ Em `catalog.js`, preencha:
 3. Peça com mais de uma cor: use `cores: ["Preta", "Amarela"]` no lugar de `cor`; o cliente escolhe a cor antes de comprar.
 4. Carrossel da página inicial: substitua `assets/hero_N.jpg` ou edite `heroSlides` (`img` é a foto e `pos` a parte dela que fica à mostra). Essas fotos aparecem em preto e branco; as das peças aparecem coloridas.
 
+## Estoque (Google Sheets)
+A planilha **ESTOQUE SK8-FAMILY** (aba **Estoque SK8**) guarda a quantidade de cada peça, cor e tamanho.
+O site esconde tamanhos e cores zerados, mostra "Esgotado" na peça zerada e não deixa a sacola passar do estoque.
+Venda paga pela InfinitePay baixa a quantidade sozinha; estorno devolve.
+Liga quando existem `ESTOQUE_URL` (em `catalog.js`) e o segredo `ESTOQUE_SEGREDO` na Cloudflare.
+Instalação em `ferramentas/ESTOQUE-COMO-INSTALAR.md`; o script da planilha é `ferramentas/estoque-apps-script.gs`.
+Tamanhos: P, M, G, GG, EG e EXG (boné: Único), definidos em `TAMANHOS` no `catalog.js`.
+
 ## Pedidos e pagamento
 Sacola → `/finalizar` (nome, telefone, endereço com busca de CEP) → pagamento → relatório do pedido no WhatsApp da loja.
 
