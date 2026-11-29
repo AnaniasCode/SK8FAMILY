@@ -20,7 +20,7 @@ window.SK8 = (function () {
   // ---------- Estoque (planilha do Google) ----------
   // URL do App da Web do script da planilha (termina em /exec). Instalação em ferramentas/ESTOQUE-COMO-INSTALAR.md.
   // Vazio = estoque desligado: tudo aparece à venda, sem limite.
-  const ESTOQUE_URL = "";
+  const ESTOQUE_URL = "https://script.google.com/macros/s/AKfycbzHs7iBScwzUFbXvc5wEfAJlmKBNhxt8dF9dLzl-xtdatnpnjKR6llOi7G5m5cPzQJdUQ/exec";
 
   // ---------- Pedidos ----------
   const FRETE = 24.90; // valor fixo por pedido
