@@ -41,10 +41,11 @@ const pages = [
   { url: "/produtos", title: "Drops — SK8FAMILY", desc: "Todas as peças da SK8FAMILY: camisetas, polos, moletons, calças, bermuda e boné, com preço e tamanhos." },
   { url: "/sobre", title: "A Família — SK8FAMILY", desc: "A história da SK8FAMILY: skate, rua e quem anda junto.", ogDesc: "Feito na rua, pra rua." },
   { url: "/contato", title: "Contato — SK8FAMILY", desc: "Dúvida de tamanho, troca ou pedido: fale com a SK8FAMILY." },
+  { url: "/trocas", title: "Trocas e devoluções — SK8FAMILY", desc: "Prazos e passo a passo para trocar ou devolver uma peça comprada no site da SK8FAMILY." },
   { url: "/favoritos", title: "Favoritos — SK8FAMILY", desc: "Suas peças favoritas da SK8FAMILY.", noindex: true },
   { url: "/finalizar", title: "Finalizar pedido — SK8FAMILY", desc: "Entrega e pagamento do seu pedido SK8FAMILY.", noindex: true },
   { url: "/pedido-enviado", title: "Pedido enviado — SK8FAMILY", desc: "Seu pedido SK8FAMILY.", noindex: true },
-  { url: "/sacola", title: "Sacola — SK8FAMILY", desc: "Suas peças escolhidas, cupom de desconto e frete.", noindex: true },
+  { url: "/sacola", title: "Sacola — SK8FAMILY", desc: "Suas peças escolhidas e cupom de desconto.", noindex: true },
   ...modelos.map((m) => ({ url: `/produtos/${m.slug}`, title: `${m.name} — SK8FAMILY`, desc: m.descricao, type: "product", img: ehFoto(m.img) ? m.img : OG })),
 ];
 

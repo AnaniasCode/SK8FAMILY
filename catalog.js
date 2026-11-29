@@ -5,7 +5,7 @@ window.SK8 = (function () {
   // ---------- Contatos ----------
   // WhatsApp que recebe os pedidos (só números, com 55 + DDD). Ex.: "5511999999999".
   // Enquanto estiver vazio, o pedido abre no WhatsApp para o cliente escolher o contato.
-  const WHATSAPP_PEDIDOS = "";
+  const WHATSAPP_PEDIDOS = "5517992192233";
   // Quem atende pelo WhatsApp na página da peça. Ex.: { name: "Fulano", phone: "5511999999999" }
   const OWNERS = [];
   const INSTAGRAM = "https://www.instagram.com/sk8family.oficial/";
@@ -23,7 +23,7 @@ window.SK8 = (function () {
   const ESTOQUE_URL = "https://script.google.com/macros/s/AKfycbzHs7iBScwzUFbXvc5wEfAJlmKBNhxt8dF9dLzl-xtdatnpnjKR6llOi7G5m5cPzQJdUQ/exec";
 
   // ---------- Pedidos ----------
-  const FRETE = 24.90; // valor fixo por pedido
+  const FRETE = 0; // valor fixo por pedido. 0 = o site não cobra nem mostra frete
 
   // Cupons de desconto. Para criar um, copie o modelo abaixo e ajuste.
   //   codigo:    o que o cliente digita (maiúsculas ou minúsculas tanto faz)

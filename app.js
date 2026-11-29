@@ -617,7 +617,7 @@
     <dl class="totais">
       <div><dt>Peças</dt><dd>${brl(r.subtotal)}</dd></div>
       ${r.cupom ? `<div class="desc"><dt>Cupom ${esc(r.cupom.codigo.toUpperCase())}</dt><dd>${r.cupom.tipo === "frete" ? "Frete grátis" : "− " + brl(r.desconto)}</dd></div>` : ""}
-      <div><dt>Frete</dt><dd>${r.frete ? brl(r.frete) : "Grátis"}</dd></div>
+      ${FRETE > 0 ? `<div><dt>Frete</dt><dd>${r.frete ? brl(r.frete) : "Grátis"}</dd></div>` : ""}
       <div class="total"><dt>Total</dt><dd>${brl(r.total)}</dd></div>
     </dl>`;
 
@@ -861,7 +861,7 @@
         `*Peças*`, itens, ``,
         `Subtotal: ${brl(r2.subtotal)}`,
         r2.cupom ? `Cupom: ${r2.cupom.codigo.toUpperCase()} (${r2.cupom.tipo === "frete" ? "frete grátis" : "− " + brl(r2.desconto)})` : null,
-        `Frete: ${r2.frete ? brl(r2.frete) : "Grátis"}`,
+        FRETE > 0 ? `Frete: ${r2.frete ? brl(r2.frete) : "Grátis"}` : null,
         `*Total: ${brl(r2.total)}*`,
       ].filter((x) => x !== null);
       const pe = [
@@ -1013,7 +1013,25 @@
               <p class="eyebrow">${rotulo}</p><p class="mail">${esc(texto)}</p><p class="cta">${cta}</p></a>`).join("")
           : `<div class="contact-vazio"><p class="eyebrow">Em breve</p><p class="mail">Canais de atendimento em breve.</p></div>`}
       </div>
-      <p class="muted-text" style="margin-top:2.5rem">Enviamos para todo o Brasil.</p>
+      <p class="muted-text" style="margin-top:2.5rem">Enviamos para todo o Brasil. Quer trocar ou devolver uma peça? Veja <a href="/trocas" class="link-underline">trocas e devoluções</a>.</p>
+    </div>`;
+  }
+
+  function Trocas() {
+    const fone = WHATSAPP_PEDIDOS ? WHATSAPP_PEDIDOS.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3") : "";
+    const wa = WHATSAPP_PEDIDOS ? `<a href="${whatsLink(WHATSAPP_PEDIDOS, "Salve! Quero trocar ou devolver uma peça. Pedido: ")}" target="_blank" rel="noopener" class="link-underline">WhatsApp ${esc(fone)}</a>` : `nossos <a href="/contato" class="link-underline">canais de atendimento</a>`;
+    const blocos = [
+      ["Desistiu da compra", `Comprou pelo site e mudou de ideia? Você tem até <strong>7 dias</strong>, contados do dia em que recebeu o pedido, para desistir, sem precisar explicar o motivo (art. 49 do Código de Defesa do Consumidor). Devolvemos o valor integral que você pagou, pelo mesmo meio de pagamento. A peça precisa voltar sem sinais de uso.`],
+      ["Trocar tamanho ou cor", `Dentro dos mesmos <strong>7 dias</strong>, você pode trocar por outro tamanho ou cor, se tivermos no estoque. A peça precisa estar sem uso, sem lavagem e com a etiqueta. O envio da troca é combinado pelo WhatsApp.`],
+      ["Peça com defeito", `Encontrou defeito? Avise em até <strong>90 dias</strong> do recebimento (art. 26 do Código de Defesa do Consumidor). Confirmado o defeito, trocamos a peça ou devolvemos o valor, sem custo de envio para você.`],
+      ["Como pedir", `Chame no ${wa} com o número do pedido (começa com SK, está na mensagem do pedido) e fotos da peça. A gente responde com o endereço e o passo a passo do envio.`],
+      ["Quando o dinheiro volta", `Pix: o valor volta para a conta que pagou. Cartão de crédito: o estorno aparece na fatura, o que pode levar até duas faturas, conforme o banco. A devolução é feita assim que a peça chega e é conferida.`],
+    ];
+    app.innerHTML = `<div class="container page" style="max-width:56rem">
+      ${pageTitle("Atendimento", "Trocas e devoluções", "Tudo o que você precisa saber para trocar ou devolver uma peça comprada no site.")}
+      <div class="trocas">
+        ${blocos.map(([t, d], k) => `<section class="pilar"><p class="n">0${k + 1}</p><h2>${t}</h2><p>${d}</p></section>`).join("")}
+      </div>
     </div>`;
   }
 
@@ -1032,7 +1050,7 @@
   }
 
   /* ---------- Roteador (endereços normais, sem #) ---------- */
-  const TITLES = { "/": "SK8FAMILY — Feito na rua, pra rua", "/colecoes": "Coleções — SK8FAMILY", "/produtos": "Drops — SK8FAMILY", "/sacola": "Sacola — SK8FAMILY", "/favoritos": "Favoritos — SK8FAMILY", "/finalizar": "Finalizar pedido — SK8FAMILY", "/pedido-enviado": "Pedido enviado — SK8FAMILY", "/sobre": "A Família — SK8FAMILY", "/contato": "Contato — SK8FAMILY" };
+  const TITLES = { "/": "SK8FAMILY — Feito na rua, pra rua", "/colecoes": "Coleções — SK8FAMILY", "/produtos": "Drops — SK8FAMILY", "/sacola": "Sacola — SK8FAMILY", "/favoritos": "Favoritos — SK8FAMILY", "/finalizar": "Finalizar pedido — SK8FAMILY", "/pedido-enviado": "Pedido enviado — SK8FAMILY", "/sobre": "A Família — SK8FAMILY", "/contato": "Contato — SK8FAMILY", "/trocas": "Trocas e devoluções — SK8FAMILY" };
   function router() {
     clearInterval(heroTimer);
     // Aceita links antigos com # (ex.: /#/produtos/monte-carlo)
@@ -1058,6 +1076,7 @@
     else if (path === "/pedido-enviado") PedidoEnviado(query);
     else if (path === "/sobre") Sobre();
     else if (path === "/contato") Contato();
+    else if (path === "/trocas") Trocas();
     else NotFound();
     aplicarEstoque();
     if (path === "/sacola" || path === "/finalizar") carregarEstoque();
